@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from contextlib import closing
+
 import gymnasium as gym
+import numpy as np
 import pytest
 
 from rlagent.config import EnvConfig, WrapperSpec
@@ -9,14 +12,14 @@ from rlagent.wrappers import RewardClip, RewardScale, default_wrapper_registry
 
 
 def _first_reward(env: gym.Env) -> float:
-    env.reset(seed=0)
-    _, reward, *_ = env.step(env.action_space.sample())
-    return float(reward)
+    with closing(env):
+        env.reset(seed=0)
+        _, reward, *_ = env.step(env.action_space.sample())
+        return float(reward)
 
 
 def test_reward_scale_multiplies_reward():
-    env = RewardScale(gym.make("CartPole-v1"), scale=0.25)
-    assert _first_reward(env) == pytest.approx(0.25)
+    assert _first_reward(RewardScale(gym.make("CartPole-v1"), scale=0.25)) == pytest.approx(0.25)
 
 
 def test_reward_clip_bounds_reward():
@@ -28,13 +31,13 @@ def test_reward_clip_bounds_reward():
     "wrapper, kwargs", [(RewardScale, {"scale": 0}), (RewardClip, {"low": 1, "high": 1})]
 )
 def test_wrappers_reject_invalid_arguments(wrapper, kwargs):
-    with pytest.raises(ValueError):
-        wrapper(gym.make("CartPole-v1"), **kwargs)
+    with closing(gym.make("CartPole-v1")) as env, pytest.raises(ValueError):
+        wrapper(env, **kwargs)
 
 
 def test_registry_rejects_unknown_wrapper():
-    with pytest.raises(ValueError, match="unknown wrapper"):
-        default_wrapper_registry().apply(gym.make("CartPole-v1"), WrapperSpec("nope"))
+    with closing(gym.make("CartPole-v1")) as env, pytest.raises(ValueError, match="unknown"):
+        default_wrapper_registry().apply(env, WrapperSpec("nope"))
 
 
 def test_factory_applies_wrappers_in_order():
@@ -51,9 +54,24 @@ def test_factory_applies_wrappers_in_order():
     assert _first_reward(env) == pytest.approx(2.0)  # 1 * 4, then clipped to 2
 
 
-def test_vectorised_env_has_requested_copies():
-    vec = EnvFactory(EnvConfig(id="CartPole-v1", n_envs=3)).make_vec(seed=0)
-    try:
-        assert vec.num_envs == 3
-    finally:
-        vec.close()
+def test_training_statistics_see_the_wrapped_episodes():
+    """Monitor must sit outside the wrappers: short episodes and scaled rewards."""
+    config = EnvConfig(
+        id="CartPole-v1",
+        n_envs=2,
+        wrappers=(
+            WrapperSpec("reward_scale", {"scale": 0.5}),
+            WrapperSpec("time_limit", {"max_episode_steps": 5}),
+        ),
+    )
+    episodes = []
+    with closing(EnvFactory(config).make_vec(seed=0)) as vec:
+        assert vec.num_envs == 2
+        vec.reset()
+        for _ in range(20):
+            _, _, _, infos = vec.step(np.zeros(2, dtype=int))
+            episodes += [info["episode"] for info in infos if "episode" in info]
+    assert episodes, "Monitor reported no finished episode"
+    for episode in episodes:
+        assert episode["l"] <= 5
+        assert episode["r"] == pytest.approx(0.5 * episode["l"])
