@@ -17,13 +17,7 @@ import yaml
 from stable_baselines3.common.base_class import BaseAlgorithm
 
 from .algorithms import AlgorithmStrategy
-from .callbacks import (
-    ConsoleProgress,
-    CsvMetricsWriter,
-    EpisodeMetricsCallback,
-    MetricsObserver,
-    RollingMean,
-)
+from .callbacks import EpisodeMetricsCallback, MetricsObserver
 from .config import ExperimentConfig
 from .environments import EnvFactory
 from .evaluation import EvaluationResult, evaluate
@@ -80,20 +74,11 @@ class TrainPipeline(ExperimentPipeline):
         config: ExperimentConfig,
         strategy: AlgorithmStrategy,
         env_factory: EnvFactory,
-        extra_observers: list[MetricsObserver] | None = None,
-        verbose: bool = True,
+        observers: list[MetricsObserver],
     ) -> None:
         super().__init__(config, strategy, env_factory)
-        self._extra_observers = list(extra_observers or [])
-        self._verbose = verbose
+        self._observers = list(observers)
         self.train_seconds = 0.0
-
-    def _observers(self) -> list[MetricsObserver]:
-        rolling = RollingMean(window=100)
-        observers: list[MetricsObserver] = [CsvMetricsWriter(self.run_dir / METRICS_FILE), rolling]
-        if self._verbose:
-            observers.append(ConsoleProgress(rolling))
-        return observers + self._extra_observers
 
     def obtain_model(self) -> BaseAlgorithm:
         self.run_dir.mkdir(parents=True, exist_ok=True)
@@ -106,11 +91,14 @@ class TrainPipeline(ExperimentPipeline):
             started = time.perf_counter()
             model.learn(
                 total_timesteps=self.config.total_timesteps,
-                callback=EpisodeMetricsCallback(self._observers()),
+                callback=EpisodeMetricsCallback(self._observers),
             )
             self.train_seconds = time.perf_counter() - started
             model.save(self.run_dir / MODEL_FILE)
         finally:
+            # Also reached when learn() raises: flush what the observers hold.
+            for observer in self._observers:
+                observer.close()
             env.close()
         return model
 

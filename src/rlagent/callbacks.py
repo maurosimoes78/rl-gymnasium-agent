@@ -104,6 +104,7 @@ class RollingMean:
     """Observer: keeps the mean reward of the last ``window`` episodes."""
 
     def __init__(self, window: int = 100) -> None:
+        self.window = window
         self._rewards: deque[float] = deque(maxlen=window)
 
     @property
@@ -118,19 +119,33 @@ class RollingMean:
 
 
 class ConsoleProgress:
-    """Observer: prints a progress line every ``every`` episodes."""
+    """Observer: prints a progress line every ``every`` episodes.
 
-    def __init__(self, rolling: RollingMean, every: int = 50) -> None:
-        self._rolling = rolling
+    It owns its ``RollingMean``, so it does not depend on the order in which the
+    subject notifies its observers.
+    """
+
+    def __init__(self, every: int = 50, window: int = 100) -> None:
+        self._rolling = RollingMean(window)
         self._every = every
 
     def on_episode(self, record: EpisodeRecord) -> None:
+        self._rolling.on_episode(record)
         if record.episode % self._every == 0:
             print(
                 f"step {record.timestep:>9,d} | episode {record.episode:>6,d} | "
-                f"mean reward (last 100) {self._rolling.value:8.2f} | {record.wall_time:7.1f}s",
+                f"mean reward (last {self._rolling.window}) {self._rolling.value:8.2f} | "
+                f"{record.wall_time:7.1f}s",
                 flush=True,
             )
 
     def close(self) -> None:
         pass
+
+
+def default_observers(metrics_path: str | Path, console: bool = True) -> list[MetricsObserver]:
+    """The observers a training run uses: the CSV curve, plus console progress."""
+    observers: list[MetricsObserver] = [CsvMetricsWriter(metrics_path)]
+    if console:
+        observers.append(ConsoleProgress())
+    return observers

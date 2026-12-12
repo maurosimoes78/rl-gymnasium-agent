@@ -5,7 +5,14 @@ import csv
 import numpy as np
 import pytest
 
-from rlagent.callbacks import CsvMetricsWriter, EpisodeMetricsCallback, EpisodeRecord, RollingMean
+from rlagent.callbacks import (
+    ConsoleProgress,
+    CsvMetricsWriter,
+    EpisodeMetricsCallback,
+    EpisodeRecord,
+    RollingMean,
+    default_observers,
+)
 from rlagent.plotting import plot_curves, read_curve, rolling_mean
 
 
@@ -58,7 +65,7 @@ def test_csv_writer_and_plot_roundtrip(tmp_path):
         writer.on_episode(EpisodeRecord(10 * (i + 1), i + 1, float(i), i + 1, 0.1 * i))
     writer.close()
 
-    rows = list(csv.DictReader(path.open(encoding="utf-8")))
+    rows = list(csv.DictReader(path.read_text(encoding="utf-8").splitlines()))
     assert len(rows) == 5 and rows[-1]["timestep"] == "50"
 
     curve = read_curve(path, "PPO")
@@ -71,3 +78,22 @@ def test_rolling_mean_function():
     np.testing.assert_allclose(rolling_mean(np.array([2.0, 4.0, 6.0]), 2), [2.0, 3.0, 5.0])
     with pytest.raises(ValueError):
         rolling_mean(np.array([1.0]), 0)
+
+
+def test_console_progress_prints_every_n_episodes(capsys):
+    progress = ConsoleProgress(every=2, window=2)
+    for i, reward in enumerate((1.0, 3.0, 5.0, 7.0), start=1):
+        progress.on_episode(EpisodeRecord(10 * i, i, reward, 1, 0.0))
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 2
+    assert "episode      2" in lines[0] and "(last 2)     2.00" in lines[0]
+    assert "(last 2)     6.00" in lines[1]
+
+
+def test_default_observers(tmp_path):
+    quiet = default_observers(tmp_path / "a.csv", console=False)
+    loud = default_observers(tmp_path / "b.csv", console=True)
+    assert [type(o) for o in quiet] == [CsvMetricsWriter]
+    assert [type(o) for o in loud] == [CsvMetricsWriter, ConsoleProgress]
+    for observer in quiet + loud:
+        observer.close()
