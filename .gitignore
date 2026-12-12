@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Training artifacts (models and raw logs stay out of git)
+runs/
+*.zip
+tensorboard/
+
+# Editors / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

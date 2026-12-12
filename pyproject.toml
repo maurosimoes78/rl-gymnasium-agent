@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rlagent"
+version = "0.1.0"
+description = "PPO and DQN agents on Gymnasium control tasks, driven by YAML experiments"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Mauro Simoes" }]
+requires-python = ">=3.10"
+dependencies = [
+    "stable-baselines3>=2.3",
+    "gymnasium[box2d]>=1.0",
+    "torch>=2.1",
+    "pyyaml>=6.0",
+    "matplotlib>=3.8",
+    "imageio>=2.34",
+    "pillow>=10.0",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-cov>=5.0", "ruff>=0.5"]
+
+[project.scripts]
+rlagent = "rlagent.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
