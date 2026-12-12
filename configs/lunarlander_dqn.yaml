@@ -1,0 +1,23 @@
+# Hyperparameters follow the rl-baselines3-zoo settings for LunarLander.
+name: lunarlander_dqn
+algo: dqn
+env:
+  id: LunarLander-v3
+total_timesteps: 500000
+seed: 0
+hyperparams:
+  learning_rate: 0.00063
+  batch_size: 128
+  buffer_size: 50000
+  learning_starts: 0
+  gamma: 0.99
+  target_update_interval: 250
+  train_freq: 4
+  gradient_steps: -1
+  exploration_fraction: 0.12
+  exploration_final_eps: 0.1
+  policy_kwargs:
+    net_arch: [256, 256]
+eval:
+  episodes: 20
+  deterministic: true
