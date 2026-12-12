@@ -1,5 +1,8 @@
 # rl-gymnasium-agent
 
+[![CI](https://github.com/maurosimoes78/rl-gymnasium-agent/actions/workflows/ci.yml/badge.svg)](https://github.com/maurosimoes78/rl-gymnasium-agent/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 PPO and DQN agents for classic-control and Box2D tasks, built on
 [Stable-Baselines3](https://github.com/DLR-RM/stable-baselines3) and
 [Gymnasium](https://gymnasium.farama.org/). Every experiment is a YAML file; one CLI trains,
