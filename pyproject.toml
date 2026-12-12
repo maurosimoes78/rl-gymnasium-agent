@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68", "wheel"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -7,11 +7,11 @@ name = "rlagent"
 version = "0.1.0"
 description = "PPO and DQN agents on Gymnasium control tasks, driven by YAML experiments"
 readme = "README.md"
-license = { text = "MIT" }
+license = "MIT"
 authors = [{ name = "Mauro Simoes" }]
 requires-python = ">=3.10"
 dependencies = [
-    "stable-baselines3>=2.3",
+    "stable-baselines3>=2.4",
     "gymnasium[box2d]>=1.0",
     "torch>=2.1",
     "pyyaml>=6.0",
