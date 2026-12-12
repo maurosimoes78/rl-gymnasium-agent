@@ -8,6 +8,9 @@ from typing import Any
 
 import yaml
 
+# Set by the pipeline itself; letting the YAML pass them again would clash.
+RESERVED_HYPERPARAMS = frozenset({"env", "policy", "seed", "verbose"})
+
 
 class ConfigError(ValueError):
     """Raised when an experiment file is missing fields or holds invalid values."""
@@ -47,7 +50,8 @@ class ExperimentConfig:
 
     @property
     def run_dir(self) -> Path:
-        return Path(self.output_dir) / self.name
+        """One directory per experiment and seed, so seeds never overwrite each other."""
+        return Path(self.output_dir) / self.name / f"seed_{self.seed}"
 
 
 def _require(mapping: dict[str, Any], key: str, where: str) -> Any:
@@ -101,6 +105,9 @@ def parse_config(data: dict[str, Any]) -> ExperimentConfig:
     hyperparams = data.get("hyperparams") or {}
     if not isinstance(hyperparams, dict):
         raise ConfigError("'hyperparams' must be a mapping")
+    reserved = RESERVED_HYPERPARAMS.intersection(hyperparams)
+    if reserved:
+        raise ConfigError(f"'hyperparams' cannot set {sorted(reserved)}; use the top-level fields")
 
     seed = data.get("seed", 0)
     if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:

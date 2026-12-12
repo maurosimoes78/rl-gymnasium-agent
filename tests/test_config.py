@@ -25,7 +25,7 @@ def test_minimal_config_gets_defaults():
     assert config.env.n_envs == 1
     assert config.seed == 0
     assert config.eval.episodes == 10 and config.eval.deterministic
-    assert str(config.run_dir).replace("\\", "/") == "runs/x"
+    assert config.run_dir.as_posix() == "runs/x/seed_0"
 
 
 @pytest.mark.parametrize("missing", ["name", "algo", "env", "total_timesteps"])
@@ -71,3 +71,13 @@ def test_overrides_replace_file_values_and_ignore_none(tmp_path):
 def test_unknown_algorithm_is_rejected_by_registry():
     with pytest.raises(ValueError, match="unknown algorithm"):
         default_algorithm_registry().get("a2c")
+
+
+@pytest.mark.parametrize("key", ["seed", "env", "policy", "verbose"])
+def test_reserved_hyperparams_are_rejected(key):
+    with pytest.raises(ConfigError, match=key):
+        parse_config({**MINIMAL, "hyperparams": {key: 1}})
+
+
+def test_each_seed_gets_its_own_run_dir():
+    assert parse_config({**MINIMAL, "seed": 1}).run_dir != parse_config(MINIMAL).run_dir
